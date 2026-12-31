@@ -53,9 +53,7 @@ button, input, textarea, select { font-family: inherit; }
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: #ffffff;
   flex: none;
 }
 
@@ -238,9 +236,7 @@ button, input, textarea, select { font-family: inherit; }
   left: 0; right: 0; bottom: 0;
   max-width: 560px; margin: 0 auto;
   padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #ffffff;
   border-top: 1px solid var(--hairline);
   display: grid; grid-template-columns: repeat(4, 1fr); z-index: 50;
 }
