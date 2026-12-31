@@ -55,20 +55,33 @@
     } catch { return { endpoint: '', token: '' }; }
   }
 
+  function parsePairingText(raw) {
+    const str = String(raw || '').trim();
+    if (!str) return null;
+    const idx = str.indexOf('#sync=');
+    const tokenPart = idx >= 0 ? str.slice(idx + 6).trim() : str;
+    try {
+      const b64 = tokenPart.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      const json = decodeURIComponent(escape(atob(padded)));
+      const cfg = JSON.parse(json);
+      if (cfg && cfg.endpoint && cfg.token) {
+        return { endpoint: String(cfg.endpoint).trim(), token: String(cfg.token).trim() };
+      }
+    } catch {}
+    return null;
+  }
+
   // Support 1-scan URL hash pairing: #sync=<base64url json>
   function consumeHashPairing() {
     const h = window.location.hash || '';
     if (!h.startsWith('#sync=')) return false;
-    try {
-      const b64 = h.slice(6).replace(/-/g, '+').replace(/_/g, '/');
-      const json = decodeURIComponent(escape(atob(b64)));
-      const cfg = JSON.parse(json);
-      if (cfg && cfg.endpoint && cfg.token) {
-        localStorage.setItem(LS_SYNC, JSON.stringify({ endpoint: cfg.endpoint, token: cfg.token }));
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-        return true;
-      }
-    } catch {}
+    const parsed = parsePairingText(h);
+    if (parsed) {
+      localStorage.setItem(LS_SYNC, JSON.stringify(parsed));
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      return true;
+    }
     return false;
   }
 
@@ -524,18 +537,39 @@
   function openSyncSettings() {
     openSheet(`
       <form id="syncForm" class="f-stack">
-        <strong style="font-size:16px">个人云同步设置</strong>
-        <div style="font-size:12.5px;color:var(--ink-2);line-height:1.5">
-          填写你的腾讯云同步地址和专属同步口令，即可与 Mac 版 J list 双向实时同步；也可以在 Mac 设置里直接扫码自动填入。
+        <strong style="font-size:16px">连接你的 Mac 同步数据</strong>
+        <div style="font-size:12.5px;color:var(--ink-2);line-height:1.55">
+          <strong>最简单方法：</strong>把发到微信文件传输助手的那条「一键配对链接」长按复制，粘贴到下面框里点「立即连接」就行！
         </div>
-        <input id="syUrl" class="f-inp" placeholder="同步地址（https://...）" value="${esc(syncCfg.endpoint || '')}" />
-        <input id="syTok" type="password" class="f-inp" placeholder="个人同步口令" value="${esc(syncCfg.token || '')}" />
-        <div class="f-row">
-          <button type="button" id="syClose" class="btn-sec" style="flex:1">取消</button>
-          <button type="submit" class="btn-pri" style="flex:1">保存并立即同步</button>
-        </div>
+        <textarea id="syPaste" class="f-ta" rows="2" placeholder="直接粘贴那条一键配对链接（自动识别地址和口令）..."></textarea>
+        <button type="button" id="syPasteGo" class="btn-pri">粘贴好后点这里 · 立即连接 Mac</button>
+        <div id="syErr" style="font-size:12px;color:var(--danger);display:none"></div>
+        <details style="margin-top:4px">
+          <summary style="font-size:12px;color:var(--ink-3);cursor:pointer">或者手动查看 / 修改地址与口令</summary>
+          <div class="f-stack" style="margin-top:10px">
+            <input id="syUrl" class="f-inp" placeholder="同步地址（https://...）" value="${esc(syncCfg.endpoint || '')}" />
+            <input id="syTok" type="password" class="f-inp" placeholder="个人同步口令" value="${esc(syncCfg.token || '')}" />
+            <div class="f-row">
+              <button type="button" id="syClose" class="btn-sec" style="flex:1">取消</button>
+              <button type="submit" class="btn-pri" style="flex:1">保存并同步</button>
+            </div>
+          </div>
+        </details>
       </form>
     `);
+    const errEl = sheetBox.querySelector('#syErr');
+    sheetBox.querySelector('#syPasteGo').addEventListener('click', () => {
+      const parsed = parsePairingText(sheetBox.querySelector('#syPaste').value);
+      if (!parsed) {
+        errEl.style.display = 'block';
+        errEl.textContent = '没识别到配对链接，请确认粘贴的是完整的 #sync= 链接';
+        return;
+      }
+      syncCfg = parsed;
+      localStorage.setItem(LS_SYNC, JSON.stringify(syncCfg));
+      closeSheet();
+      syncNow(true);
+    });
     sheetBox.querySelector('#syClose').addEventListener('click', closeSheet);
     sheetBox.querySelector('#syncForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -614,7 +648,17 @@
     };
 
     if (!items.length && !doneToday.length) {
-      host.innerHTML = `<div class="empty-msg">这里很清净，点右下角 + 随时记一条</div>`;
+      if (!syncCfg.endpoint || !syncCfg.token) {
+        host.innerHTML = `
+          <div class="empty-msg" style="padding-top:36px">
+            <div style="margin-bottom:14px;color:var(--ink-2)">还没有连上你的 Mac 数据哦</div>
+            <button type="button" id="btnPromptPair" class="btn-pri">粘贴配对链接 · 1 秒同步 Mac 数据</button>
+          </div>
+        `;
+        host.querySelector('#btnPromptPair').addEventListener('click', openSyncSettings);
+      } else {
+        host.innerHTML = `<div class="empty-msg">这里很清净，点右下角 + 随时记一条</div>`;
+      }
       return;
     }
     items.forEach((t) => host.appendChild(renderItem(t)));
