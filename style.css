@@ -37,6 +37,20 @@ button, input, textarea, select { font-family: inherit; }
   z-index: 9999;
 }
 
+/* Suppress iOS 26 Liquid Glass progressive scroll-edge blur overlay over standalone PWA top header */
+.ios-blur-fix {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  z-index: 2147483647;
+  pointer-events: none;
+  background-color: #ffffff;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
 .app-shell {
   display: flex;
   flex-direction: column;
